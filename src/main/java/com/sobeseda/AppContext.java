@@ -5,6 +5,7 @@ import com.sobeseda.repository.InterviewRepository;
 import com.sobeseda.repository.QuestionRepository;
 import com.sobeseda.repository.TopicRepository;
 import com.sobeseda.service.InterviewService;
+import com.sobeseda.service.LibraryService;
 import com.sobeseda.service.QuestionService;
 import com.sobeseda.service.ReportService;
 import com.sobeseda.service.StatisticsService;
@@ -21,15 +22,17 @@ public final class AppContext {
     private final InterviewService interviews;
     private final StatisticsService statistics;
     private final ReportService reports;
+    private final LibraryService library;
     private Navigator navigator;
 
     private AppContext(TopicService topics, QuestionService questions, InterviewService interviews,
-                       StatisticsService statistics, ReportService reports) {
+                       StatisticsService statistics, ReportService reports, LibraryService library) {
         this.topics = topics;
         this.questions = questions;
         this.interviews = interviews;
         this.statistics = statistics;
         this.reports = reports;
+        this.library = library;
     }
 
     public static AppContext create(Database database) {
@@ -40,12 +43,15 @@ public final class AppContext {
         ReportService reportService = new ReportService(interviewRepository);
         InterviewService interviewService = new InterviewService(database, interviewRepository,
                 questionRepository, topicRepository, reportService, new Random(), Clock.systemDefaultZone());
+        TopicService topicService = new TopicService(topicRepository);
+        QuestionService questionService = new QuestionService(questionRepository);
 
-        return new AppContext(new TopicService(topicRepository),
-                new QuestionService(questionRepository),
+        return new AppContext(topicService,
+                questionService,
                 interviewService,
                 new StatisticsService(topicRepository, questionRepository, interviewRepository),
-                reportService);
+                reportService,
+                new LibraryService(database, topicService, questionService));
     }
 
     public TopicService topics() {
@@ -66,6 +72,10 @@ public final class AppContext {
 
     public ReportService reports() {
         return reports;
+    }
+
+    public LibraryService library() {
+        return library;
     }
 
     public Navigator navigator() {

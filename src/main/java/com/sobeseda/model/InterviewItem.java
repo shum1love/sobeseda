@@ -19,4 +19,14 @@ public record InterviewItem(
     public boolean rated() {
         return verdict != null;
     }
+
+    public InterviewItem withVerdict(Verdict newVerdict, Instant at) {
+        return new InterviewItem(id, interviewId, questionId, topicId, position, topicName, questionText,
+                questionAnswer, difficulty, newVerdict, comment, at);
+    }
+
+    public InterviewItem withComment(String newComment) {
+        return new InterviewItem(id, interviewId, questionId, topicId, position, topicName, questionText,
+                questionAnswer, difficulty, verdict, newComment, answeredAt);
+    }
 }

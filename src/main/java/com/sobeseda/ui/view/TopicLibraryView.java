@@ -3,6 +3,8 @@ package com.sobeseda.ui.view;
 import com.sobeseda.AppContext;
 import com.sobeseda.db.DataAccessException;
 import com.sobeseda.model.TopicListItem;
+import com.sobeseda.service.LibraryService;
+import com.sobeseda.service.ValidationException;
 import com.sobeseda.ui.Format;
 import com.sobeseda.ui.Navigator;
 import com.sobeseda.ui.Ui;
@@ -16,7 +18,11 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.stage.DirectoryChooser;
 
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 public final class TopicLibraryView implements Page {
@@ -43,6 +49,11 @@ public final class TopicLibraryView implements Page {
         search.getStyleClass().add("search-field");
         search.textProperty().addListener((observable, old, value) -> refresh());
 
+        Button importButton = Ui.button("Импорт", "btn-ghost");
+        importButton.setOnAction(event -> importLibrary());
+        Button exportButton = Ui.button("Экспорт", "btn-ghost");
+        exportButton.setOnAction(event -> exportLibrary());
+
         Button create = Ui.button("+ Новая тема", "btn-primary");
         create.setOnAction(event -> openCreateDialog());
 
@@ -51,9 +62,73 @@ public final class TopicLibraryView implements Page {
         root.getStyleClass().add("page");
         root.setSpacing(20);
         root.getChildren().addAll(
-                Ui.pageHeader("Библиотека вопросов", "Темы, вопросы и статистика оценивания", search, create),
+                Ui.pageHeader("Библиотека вопросов",
+                        "Темы, вопросы и статистика оценивания. Импорт и экспорт обмениваются файлами с репозиторием",
+                        search, importButton, exportButton, create),
                 listBox);
         refresh();
+    }
+
+    private void importLibrary() {
+        File directory = chooseDirectory("Импорт библиотеки из папки");
+        if (directory == null) {
+            return;
+        }
+        LibraryService.ImportResult result;
+        try {
+            result = context.library().importDirectory(directory.toPath());
+        } catch (ValidationException | DataAccessException e) {
+            Dialogs.error(Ui.window(root), e.getMessage());
+            return;
+        }
+        refresh();
+        Dialogs.info(Ui.window(root), "Библиотека импортирована",
+                "Файлов прочитано: " + result.files()
+                        + "\nДобавлено вопросов: " + result.added()
+                        + "\nОбновлено: " + result.updated()
+                        + "\nБез изменений: " + result.unchanged()
+                        + "\nНовых тем: " + result.topicsCreated()
+                        + "\n\nЛокальные вопросы, которых нет в файлах, не тронуты.");
+        navigator.toast(result.touched() == 0
+                ? "Библиотека уже актуальна"
+                : "Импортировано вопросов: " + result.touched());
+    }
+
+    private void exportLibrary() {
+        File directory = chooseDirectory("Экспорт библиотеки в папку");
+        if (directory == null) {
+            return;
+        }
+        LibraryService.ExportResult result;
+        try {
+            result = context.library().exportDirectory(directory.toPath());
+        } catch (ValidationException | DataAccessException e) {
+            Dialogs.error(Ui.window(root), e.getMessage());
+            return;
+        }
+        if (result.topics() == 0) {
+            Dialogs.info(Ui.window(root), "Экспортировать нечего",
+                    "В библиотеке пока нет тем — создайте тему и добавьте вопросы.");
+            return;
+        }
+        refresh();
+        Dialogs.info(Ui.window(root), "Библиотека экспортирована",
+                "Тем: " + result.topics()
+                        + "\nВопросов: " + result.questions()
+                        + "\nФайлов записано: " + result.files().size()
+                        + "\nПапка: " + directory.getAbsolutePath()
+                        + "\n\nДобавьте файлы в git, чтобы библиотека стала общей.");
+        navigator.toast("Библиотека выгружена: " + result.files().size() + " файл(ов)");
+    }
+
+    private File chooseDirectory(String title) {
+        DirectoryChooser chooser = new DirectoryChooser();
+        chooser.setTitle(title);
+        Path preset = LibraryService.defaultDirectory();
+        if (Files.isDirectory(preset)) {
+            chooser.setInitialDirectory(preset.toFile());
+        }
+        return chooser.showDialog(Ui.window(root));
     }
 
     private void refresh() {

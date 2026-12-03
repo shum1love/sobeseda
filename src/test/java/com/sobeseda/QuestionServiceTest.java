@@ -76,6 +76,14 @@ class QuestionServiceTest {
     }
 
     @Test
+    void splitsCommaSeparatedTagValue() {
+        Question question = fixtures.questions.create(topic.id(), "Вопрос", "", "", Difficulty.MIDDLE,
+                List.of("коллекции, generics"));
+
+        assertEquals(List.of("коллекции", "generics"), question.tags());
+    }
+
+    @Test
     void filtersByDifficultyAndSearchFields() {
         fixtures.questions.create(topic.id(), "Что такое HashMap?", "Хеш-таблица", "Коллизии",
                 Difficulty.JUNIOR, List.of("коллекции"));

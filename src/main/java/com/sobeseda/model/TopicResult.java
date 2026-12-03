@@ -1,5 +1,7 @@
 package com.sobeseda.model;
 
+import com.sobeseda.util.Percent;
+
 public record TopicResult(
         String topicName,
         int total,
@@ -8,7 +10,6 @@ public record TopicResult(
         int ungraded) {
 
     public int successPercent() {
-        int rated = pass + fail;
-        return rated == 0 ? 0 : (int) Math.round(pass * 100.0 / rated);
+        return Percent.of(pass, pass + fail);
     }
 }

@@ -24,29 +24,42 @@ public final class ReportService {
         Interview interview = interviews.findById(interviewId)
                 .orElseThrow(() -> new ValidationException("Собеседование не найдено"));
         List<InterviewItem> items = interviews.findItems(interviewId);
+        Map<String, TopicCounters> perTopic = new LinkedHashMap<>();
+        for (InterviewItem item : items) {
+            perTopic.computeIfAbsent(item.topicName(), key -> new TopicCounters()).add(item.verdict());
+        }
+
         int pass = 0;
         int fail = 0;
-        Map<String, int[]> perTopic = new LinkedHashMap<>();
-        for (InterviewItem item : items) {
-            int[] counters = perTopic.computeIfAbsent(item.topicName(), key -> new int[3]);
-            counters[0]++;
-            if (item.verdict() == Verdict.PASS) {
-                counters[1]++;
-                pass++;
-            } else if (item.verdict() == Verdict.FAIL) {
-                counters[2]++;
-                fail++;
-            }
-        }
         List<TopicResult> topics = new ArrayList<>();
-        for (Map.Entry<String, int[]> entry : perTopic.entrySet()) {
-            int[] counters = entry.getValue();
-            int total = counters[0];
-            int topicPass = counters[1];
-            int topicFail = counters[2];
-            topics.add(new TopicResult(entry.getKey(), total, topicPass, topicFail, total - topicPass - topicFail));
+        for (Map.Entry<String, TopicCounters> entry : perTopic.entrySet()) {
+            TopicCounters counters = entry.getValue();
+            pass += counters.pass;
+            fail += counters.fail;
+            topics.add(new TopicResult(entry.getKey(), counters.total, counters.pass, counters.fail,
+                    counters.ungraded()));
         }
         return new InterviewReport(interview, items, topics, items.size(), pass, fail,
                 items.size() - pass - fail, interview.note());
+    }
+
+    private static final class TopicCounters {
+
+        private int total;
+        private int pass;
+        private int fail;
+
+        private void add(Verdict verdict) {
+            total++;
+            if (verdict == Verdict.PASS) {
+                pass++;
+            } else if (verdict == Verdict.FAIL) {
+                fail++;
+            }
+        }
+
+        private int ungraded() {
+            return total - pass - fail;
+        }
     }
 }

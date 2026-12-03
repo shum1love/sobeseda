@@ -1,5 +1,6 @@
 package com.sobeseda.ui;
 
+import com.sobeseda.model.Difficulty;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -76,6 +77,19 @@ public final class Ui {
         Label chip = text(value, "chip");
         chip.getStyleClass().addAll(modifiers);
         return chip;
+    }
+
+    public static Label difficultyChip(Difficulty difficulty) {
+        Label chip = chip(difficulty.label());
+        applyDifficulty(chip, difficulty);
+        return chip;
+    }
+
+    /** Перекрашивает существующий чип под сложность, не создавая новый узел. */
+    public static void applyDifficulty(Label chip, Difficulty difficulty) {
+        chip.setText(difficulty.label());
+        chip.getStyleClass().removeAll("chip-junior", "chip-middle", "chip-senior");
+        chip.getStyleClass().add("chip-" + difficulty.cssModifier());
     }
 
     public static ProgressBar bar(double ratio, String... modifiers) {

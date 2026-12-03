@@ -24,8 +24,12 @@ import javafx.stage.FileChooser;
 
 import java.io.File;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 public final class ReportView implements Page {
+
+    private static final Pattern NOT_NAME = Pattern.compile("[^\\p{L}\\p{N}]+");
+    private static final Pattern EDGE_DASHES = Pattern.compile("(^-+)|(-+$)");
 
     private final AppContext context;
     private final Navigator navigator;
@@ -58,6 +62,9 @@ public final class ReportView implements Page {
             resume.setOnAction(event -> navigator.interview(interviewId));
             actions.getChildren().add(resume);
         }
+        Button delete = Ui.button("Удалить", "btn-danger");
+        delete.setOnAction(event -> deleteInterview());
+        actions.getChildren().add(delete);
         Button export = Ui.button("Экспорт в PDF", "btn-primary");
         export.setOnAction(event -> export());
         actions.getChildren().add(export);
@@ -179,6 +186,27 @@ public final class ReportView implements Page {
         return Ui.card(Ui.text("Общая заметка о кандидате", "h2"), noteField, actions);
     }
 
+    private void deleteInterview() {
+        Interview interview = context.reports().build(interviewId).interview();
+        boolean confirmed = Dialogs.confirm(Ui.window(root), "Удалить собеседование?",
+                "Собеседование с «" + interview.candidateName() + "» от "
+                        + Times.dateTime(interview.startedAt())
+                        + " будет удалено вместе с оценками, комментариями и заметкой. "
+                        + "Вопросы и темы останутся в библиотеке.",
+                "Удалить");
+        if (!confirmed) {
+            return;
+        }
+        try {
+            context.interviews().delete(interviewId);
+        } catch (RuntimeException e) {
+            Dialogs.error(Ui.window(root), e.getMessage());
+            return;
+        }
+        navigator.toast("Собеседование удалено");
+        navigator.history();
+    }
+
     private void export() {
         InterviewReport report = context.reports().build(interviewId);
         Interview interview = report.interview();
@@ -202,9 +230,8 @@ public final class ReportView implements Page {
     }
 
     private String safeName(String candidate) {
-        String clean = candidate == null ? "" : candidate.toLowerCase(Locale.ROOT)
-                .replaceAll("[^\\p{L}\\p{N}]+", "-")
-                .replaceAll("(^-+)|(-+$)", "");
+        String clean = candidate == null ? "" : EDGE_DASHES.matcher(
+                NOT_NAME.matcher(candidate.toLowerCase(Locale.ROOT)).replaceAll("-")).replaceAll("");
         return clean.isBlank() ? "kandidat" : clean;
     }
 }

@@ -8,6 +8,7 @@ import com.sobeseda.model.InterviewMode;
 import com.sobeseda.model.InterviewSession;
 import com.sobeseda.model.InterviewStatus;
 import com.sobeseda.model.Verdict;
+import com.sobeseda.service.ValidationException;
 import com.sobeseda.ui.Format;
 import com.sobeseda.ui.Navigator;
 import com.sobeseda.ui.Ui;
@@ -219,9 +220,7 @@ public final class InterviewRunView implements Page {
         }
         InterviewItem item = items.get(index);
         topicChip.setText(item.topicName());
-        difficultyChip.setText(item.difficulty().label());
-        difficultyChip.getStyleClass().removeAll("chip-junior", "chip-middle", "chip-senior");
-        difficultyChip.getStyleClass().add("chip-" + item.difficulty().cssModifier());
+        Ui.applyDifficulty(difficultyChip, item.difficulty());
 
         questionText.setText(item.questionText());
         answerText.setText(item.questionAnswer() == null || item.questionAnswer().isBlank()
@@ -362,7 +361,7 @@ public final class InterviewRunView implements Page {
                     .map(Interview::note)
                     .orElse("");
             context.interviews().complete(interview.id(), note);
-        } catch (RuntimeException e) {
+        } catch (ValidationException | DataAccessException e) {
             Dialogs.error(Ui.window(root), e.getMessage());
             return;
         }

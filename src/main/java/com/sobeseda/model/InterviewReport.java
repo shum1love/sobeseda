@@ -1,5 +1,7 @@
 package com.sobeseda.model;
 
+import com.sobeseda.util.Percent;
+
 import java.util.List;
 
 public record InterviewReport(
@@ -13,8 +15,7 @@ public record InterviewReport(
         String note) {
 
     public int successPercent() {
-        int rated = pass + fail;
-        return rated == 0 ? 0 : (int) Math.round(pass * 100.0 / rated);
+        return Percent.of(pass, pass + fail);
     }
 
     public List<InterviewItem> failedItems() {

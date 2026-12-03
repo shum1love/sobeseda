@@ -1,19 +1,11 @@
 package com.sobeseda.ui.dialog;
 
 import com.sobeseda.AppContext;
-import com.sobeseda.db.DataAccessException;
 import com.sobeseda.model.Difficulty;
 import com.sobeseda.model.Question;
-import com.sobeseda.service.ValidationException;
 import com.sobeseda.ui.Format;
 import javafx.collections.FXCollections;
-import javafx.event.ActionEvent;
-import javafx.scene.control.Button;
-import javafx.scene.control.ButtonBar;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.Dialog;
-import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
@@ -38,8 +30,6 @@ public final class QuestionEditDialog {
     }
 
     private static void show(Window owner, AppContext context, long topicId, Question existing, Runnable onSaved) {
-        Dialog<ButtonType> dialog = new Dialog<>();
-
         TextArea text = new TextArea(existing == null ? "" : existing.text());
         text.setPromptText("Сформулируйте вопрос так, как зададите его кандидату");
         text.setWrapText(true);
@@ -73,45 +63,26 @@ public final class QuestionEditDialog {
         TextField tags = new TextField(existing == null ? "" : String.join(", ", existing.tags()));
         tags.setPromptText("Например: коллекции, generics, stream");
 
-        Label error = Dialogs.inlineError();
-
         VBox content = new VBox(14,
                 Dialogs.field("Текст вопроса", text),
                 Dialogs.field("Рекомендуемый ответ", answer),
                 Dialogs.field("Пояснение для интервьюера", notes),
                 Dialogs.field("Сложность", difficulty),
-                Dialogs.field("Теги (через запятую)", tags),
-                error);
+                Dialogs.field("Теги (через запятую)", tags));
         content.setPrefWidth(620);
 
-        Dialogs.prepare(dialog, owner, "Вопрос",
-                existing == null ? "Новый вопрос" : Format.truncate(existing.text(), 70), content);
-
-        ButtonType saveType = new ButtonType(existing == null ? "Добавить" : "Сохранить",
-                ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().setAll(saveType, ButtonType.CANCEL);
-        Dialogs.styleButtons(dialog, saveType);
-        ((Button) dialog.getDialogPane().lookupButton(ButtonType.CANCEL)).setText("Отмена");
-
-        Button ok = (Button) dialog.getDialogPane().lookupButton(saveType);
-        ok.addEventFilter(ActionEvent.ACTION, event -> {
-            try {
-                if (existing == null) {
-                    context.questions().create(topicId, text.getText(), answer.getText(), notes.getText(),
-                            difficulty.getValue(), parseTags(tags.getText()));
-                } else {
-                    context.questions().update(existing.id(), text.getText(), answer.getText(), notes.getText(),
-                            difficulty.getValue(), parseTags(tags.getText()));
-                }
-                Dialogs.inlineError(error, null);
-            } catch (ValidationException | DataAccessException e) {
-                event.consume();
-                Dialogs.inlineError(error, e.getMessage());
-            }
-        });
-
-        Dialogs.focusLater(text);
-        dialog.showAndWait().filter(saveType::equals).ifPresent(type -> onSaved.run());
+        FormDialog.open(owner, "Вопрос",
+                existing == null ? "Новый вопрос" : Format.truncate(existing.text(), 70),
+                content, existing == null ? "Добавить" : "Сохранить", text,
+                event -> {
+                    if (existing == null) {
+                        return context.questions().create(topicId, text.getText(), answer.getText(),
+                                notes.getText(), difficulty.getValue(), parseTags(tags.getText()));
+                    }
+                    return context.questions().update(existing.id(), text.getText(), answer.getText(),
+                            notes.getText(), difficulty.getValue(), parseTags(tags.getText()));
+                },
+                question -> onSaved.run());
     }
 
     private static List<String> parseTags(String raw) {

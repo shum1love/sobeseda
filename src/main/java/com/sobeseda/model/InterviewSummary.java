@@ -1,5 +1,7 @@
 package com.sobeseda.model;
 
+import com.sobeseda.util.Percent;
+
 import java.time.Instant;
 
 public record InterviewSummary(
@@ -20,7 +22,6 @@ public record InterviewSummary(
     }
 
     public int successPercent() {
-        int rated = pass + fail;
-        return rated == 0 ? 0 : (int) Math.round(pass * 100.0 / rated);
+        return Percent.of(pass, pass + fail);
     }
 }

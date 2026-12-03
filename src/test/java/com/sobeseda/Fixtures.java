@@ -8,6 +8,7 @@ import com.sobeseda.repository.InterviewRepository;
 import com.sobeseda.repository.QuestionRepository;
 import com.sobeseda.repository.TopicRepository;
 import com.sobeseda.service.InterviewService;
+import com.sobeseda.service.LibraryService;
 import com.sobeseda.service.QuestionService;
 import com.sobeseda.service.ReportService;
 import com.sobeseda.service.StatisticsService;
@@ -29,6 +30,7 @@ final class Fixtures implements AutoCloseable {
     final InterviewService interviews;
     final ReportService reports;
     final StatisticsService statistics;
+    final LibraryService library;
 
     Fixtures() {
         this(openInMemory(), Clock.fixed(NOW, ZoneOffset.UTC), new Random(11));
@@ -55,6 +57,7 @@ final class Fixtures implements AutoCloseable {
         interviews = new InterviewService(database, interviewRepository, questionRepository, topicRepository,
                 reports, random, clock);
         statistics = new StatisticsService(topicRepository, questionRepository, interviewRepository);
+        library = new LibraryService(database, topics, questions);
     }
 
     private static Database openInMemory() {

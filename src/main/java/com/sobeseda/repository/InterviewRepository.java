@@ -23,6 +23,17 @@ import java.util.Optional;
 
 public final class InterviewRepository {
 
+    private static final String SUMMARIES_SQL = """
+            SELECT i.id, i.candidate_name, i.type, i.status, i.mode, i.topics_label, i.started_at, i.finished_at,
+                   COUNT(ii.id) AS total,
+                   COALESCE(SUM(CASE WHEN ii.verdict = 'PASS' THEN 1 ELSE 0 END), 0) AS pass_count,
+                   COALESCE(SUM(CASE WHEN ii.verdict = 'FAIL' THEN 1 ELSE 0 END), 0) AS fail_count
+            FROM interview i
+            LEFT JOIN interview_item ii ON ii.interview_id = i.id
+            GROUP BY i.id
+            ORDER BY i.started_at DESC, i.id DESC
+            """;
+
     private final Database database;
 
     public InterviewRepository(Database database) {
@@ -204,37 +215,47 @@ public final class InterviewRepository {
     }
 
     public List<InterviewSummary> findSummaries() {
-        String sql = """
-                SELECT i.id, i.candidate_name, i.type, i.status, i.mode, i.topics_label, i.started_at, i.finished_at,
-                       COUNT(ii.id) AS total,
-                       COALESCE(SUM(CASE WHEN ii.verdict = 'PASS' THEN 1 ELSE 0 END), 0) AS pass_count,
-                       COALESCE(SUM(CASE WHEN ii.verdict = 'FAIL' THEN 1 ELSE 0 END), 0) AS fail_count
-                FROM interview i
-                LEFT JOIN interview_item ii ON ii.interview_id = i.id
-                GROUP BY i.id
-                ORDER BY i.started_at DESC, i.id DESC
-                """;
         try (Statement statement = database.connection().createStatement();
-             ResultSet resultSet = statement.executeQuery(sql)) {
-            List<InterviewSummary> summaries = new ArrayList<>();
-            while (resultSet.next()) {
-                summaries.add(new InterviewSummary(
-                        resultSet.getLong("id"),
-                        resultSet.getString("candidate_name"),
-                        InterviewType.fromDb(resultSet.getString("type")),
-                        InterviewStatus.fromDb(resultSet.getString("status")),
-                        InterviewMode.fromDb(resultSet.getString("mode")),
-                        resultSet.getString("topics_label"),
-                        Instant.parse(resultSet.getString("started_at")),
-                        parseInstant(resultSet.getString("finished_at")),
-                        resultSet.getInt("total"),
-                        resultSet.getInt("pass_count"),
-                        resultSet.getInt("fail_count")));
-            }
-            return summaries;
+             ResultSet resultSet = statement.executeQuery(SUMMARIES_SQL)) {
+            return readSummaries(resultSet);
         } catch (SQLException e) {
             throw new DataAccessException("Не удалось загрузить историю собеседований", e);
         }
+    }
+
+    public List<InterviewSummary> findRecent(int limit) {
+        String sql = SUMMARIES_SQL + " LIMIT ?";
+        try (PreparedStatement statement = database.connection().prepareStatement(sql)) {
+            statement.setInt(1, limit);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return readSummaries(resultSet);
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Не удалось загрузить последние собеседования", e);
+        }
+    }
+
+    private List<InterviewSummary> readSummaries(ResultSet resultSet) throws SQLException {
+        List<InterviewSummary> summaries = new ArrayList<>();
+        while (resultSet.next()) {
+            summaries.add(mapSummary(resultSet));
+        }
+        return summaries;
+    }
+
+    private InterviewSummary mapSummary(ResultSet resultSet) throws SQLException {
+        return new InterviewSummary(
+                resultSet.getLong("id"),
+                resultSet.getString("candidate_name"),
+                InterviewType.fromDb(resultSet.getString("type")),
+                InterviewStatus.fromDb(resultSet.getString("status")),
+                InterviewMode.fromDb(resultSet.getString("mode")),
+                resultSet.getString("topics_label"),
+                Instant.parse(resultSet.getString("started_at")),
+                parseInstant(resultSet.getString("finished_at")),
+                resultSet.getInt("total"),
+                resultSet.getInt("pass_count"),
+                resultSet.getInt("fail_count"));
     }
 
     public int countByStatus(InterviewStatus status) {
@@ -261,16 +282,43 @@ public final class InterviewRepository {
         }
     }
 
+    public void delete(long interviewId) {
+        try (PreparedStatement statement = database.connection()
+                .prepareStatement("DELETE FROM interview WHERE id = ?")) {
+            statement.setLong(1, interviewId);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAccessException("Не удалось удалить собеседование", e);
+        }
+    }
+
+    public int deleteAll() {
+        int total = countAll();
+        try (Statement statement = database.connection().createStatement()) {
+            statement.executeUpdate("DELETE FROM interview");
+        } catch (SQLException e) {
+            throw new DataAccessException("Не удалось очистить историю собеседований", e);
+        }
+        return total;
+    }
+
+    public int countAll() {
+        try (Statement statement = database.connection().createStatement();
+             ResultSet resultSet = statement.executeQuery("SELECT COUNT(*) FROM interview")) {
+            return resultSet.next() ? resultSet.getInt(1) : 0;
+        } catch (SQLException e) {
+            throw new DataAccessException("Не удалось посчитать собеседования", e);
+        }
+    }
+
     private Interview map(ResultSet resultSet) throws SQLException {
-        long topicValue = resultSet.getLong("topic_id");
-        Long topicId = resultSet.wasNull() ? null : topicValue;
         return new Interview(
                 resultSet.getLong("id"),
                 resultSet.getString("candidate_name"),
                 InterviewType.fromDb(resultSet.getString("type")),
                 InterviewStatus.fromDb(resultSet.getString("status")),
                 InterviewMode.fromDb(resultSet.getString("mode")),
-                topicId,
+                nullableLong(resultSet, "topic_id"),
                 resultSet.getString("topics_label"),
                 resultSet.getString("note"),
                 Instant.parse(resultSet.getString("started_at")),
@@ -278,15 +326,11 @@ public final class InterviewRepository {
     }
 
     private InterviewItem mapItem(ResultSet resultSet) throws SQLException {
-        long questionValue = resultSet.getLong("question_id");
-        Long questionId = resultSet.wasNull() ? null : questionValue;
-        long topicValue = resultSet.getLong("topic_id");
-        Long topicId = resultSet.wasNull() ? null : topicValue;
         return new InterviewItem(
                 resultSet.getLong("id"),
                 resultSet.getLong("interview_id"),
-                questionId,
-                topicId,
+                nullableLong(resultSet, "question_id"),
+                nullableLong(resultSet, "topic_id"),
                 resultSet.getInt("position"),
                 resultSet.getString("topic_name"),
                 resultSet.getString("question_text"),
@@ -295,6 +339,11 @@ public final class InterviewRepository {
                 Verdict.fromDb(resultSet.getString("verdict")),
                 resultSet.getString("comment"),
                 parseInstant(resultSet.getString("answered_at")));
+    }
+
+    private Long nullableLong(ResultSet resultSet, String column) throws SQLException {
+        long value = resultSet.getLong(column);
+        return resultSet.wasNull() ? null : value;
     }
 
     private Instant parseInstant(String value) {

@@ -1,5 +1,7 @@
 package com.sobeseda.model;
 
+import com.sobeseda.util.Percent;
+
 import java.util.List;
 
 public record DashboardStats(
@@ -15,7 +17,6 @@ public record DashboardStats(
     }
 
     public int successPercent() {
-        int rated = ratedCount();
-        return rated == 0 ? 0 : (int) Math.round(passCount * 100.0 / rated);
+        return Percent.of(passCount, ratedCount());
     }
 }

@@ -1,5 +1,7 @@
 package com.sobeseda.model;
 
+import com.sobeseda.util.Percent;
+
 public record TopicListItem(
         long id,
         String name,
@@ -13,7 +15,6 @@ public record TopicListItem(
     }
 
     public int successPercent() {
-        int rated = ratedCount();
-        return rated == 0 ? 0 : (int) Math.round(passCount * 100.0 / rated);
+        return Percent.of(passCount, ratedCount());
     }
 }

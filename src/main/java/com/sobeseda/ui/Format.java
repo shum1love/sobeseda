@@ -1,6 +1,12 @@
 package com.sobeseda.ui;
 
+import com.sobeseda.util.Percent;
+
+import java.util.regex.Pattern;
+
 public final class Format {
+
+    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
     private Format() {
     }
@@ -37,14 +43,14 @@ public final class Format {
     }
 
     public static String percent(int pass, int rated) {
-        return rated == 0 ? "—" : percent((int) Math.round(pass * 100.0 / rated));
+        return rated == 0 ? "—" : percent(Percent.of(pass, rated));
     }
 
     public static String truncate(String value, int limit) {
         if (value == null) {
             return "";
         }
-        String clean = value.replaceAll("\\s+", " ").trim();
+        String clean = WHITESPACE.matcher(value).replaceAll(" ").trim();
         return clean.length() <= limit ? clean : clean.substring(0, Math.max(0, limit - 1)) + "…";
     }
 }

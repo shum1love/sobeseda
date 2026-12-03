@@ -7,7 +7,7 @@ import com.sobeseda.repository.QuestionRepository;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -43,6 +43,11 @@ public final class QuestionService {
 
     public Question create(long topicId, String text, String answer, String notes,
                            Difficulty difficulty, List<String> tags) {
+        return create(topicId, null, text, answer, notes, difficulty, tags);
+    }
+
+    public Question create(long topicId, String externalId, String text, String answer, String notes,
+                           Difficulty difficulty, List<String> tags) {
         String cleanText = requireText(text);
         String cleanAnswer = clean(answer, MAX_ANSWER_LENGTH, "Ответ");
         String cleanNotes = clean(notes, MAX_NOTES_LENGTH, "Пояснение");
@@ -51,8 +56,8 @@ public final class QuestionService {
         if (questions.existsWithText(topicId, cleanText, null)) {
             throw new ValidationException("Такой вопрос уже есть в этой теме");
         }
-        long id = questions.insert(topicId, cleanText, cleanAnswer, cleanNotes, cleanDifficulty, cleanTags,
-                Instant.now());
+        long id = questions.insert(topicId, externalId, cleanText, cleanAnswer, cleanNotes, cleanDifficulty,
+                cleanTags, Instant.now());
         return require(id);
     }
 
@@ -74,6 +79,15 @@ public final class QuestionService {
     public void delete(long id) {
         require(id);
         questions.delete(id);
+    }
+
+    public void assignExternalId(long id, String externalId) {
+        Question question = require(id);
+        String clean = externalId == null ? "" : externalId.trim();
+        if (clean.isEmpty()) {
+            throw new ValidationException("Идентификатор вопроса для обмена не может быть пустым");
+        }
+        questions.setExternalId(question.id(), clean);
     }
 
     public int countAll() {
@@ -107,21 +121,26 @@ public final class QuestionService {
         if (tags == null) {
             return List.of();
         }
-        Set<String> unique = new LinkedHashSet<>();
+        Set<String> unique = new HashSet<>();
         List<String> result = new ArrayList<>();
         for (String raw : tags) {
-            String tag = raw == null ? "" : raw.trim();
-            if (tag.isEmpty()) {
+            if (raw == null) {
                 continue;
             }
-            if (tag.length() > MAX_TAG_LENGTH) {
-                throw new ValidationException("Тег «" + tag + "» длиннее " + MAX_TAG_LENGTH + " символов");
-            }
-            if (unique.add(tag.toLowerCase(Locale.ROOT))) {
-                result.add(tag);
-            }
-            if (result.size() >= MAX_TAGS) {
-                break;
+            for (String piece : raw.split(",")) {
+                String tag = piece.trim();
+                if (tag.isEmpty()) {
+                    continue;
+                }
+                if (tag.length() > MAX_TAG_LENGTH) {
+                    throw new ValidationException("Тег «" + tag + "» длиннее " + MAX_TAG_LENGTH + " символов");
+                }
+                if (result.size() >= MAX_TAGS) {
+                    return List.copyOf(result);
+                }
+                if (unique.add(tag.toLowerCase(Locale.ROOT))) {
+                    result.add(tag);
+                }
             }
         }
         return List.copyOf(result);

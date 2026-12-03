@@ -125,21 +125,20 @@ public final class TopicDetailView implements Page {
 
     private void resetFilters() {
         search.clear();
+        difficulty = null;
         if (filterBox != null) {
             for (Node node : filterBox.getChildren()) {
                 if (node instanceof ToggleButton toggle && toggle.getUserData() == null) {
                     toggle.setSelected(true);
-                    return;
+                    break;
                 }
             }
         }
-        difficulty = null;
         refresh();
     }
 
     private Node questionCard(Question question) {
-        HBox chips = new HBox(6, Ui.chip(question.difficulty().label(),
-                "chip-" + question.difficulty().cssModifier()));
+        HBox chips = new HBox(6, Ui.difficultyChip(question.difficulty()));
         for (String tag : question.tags()) {
             chips.getChildren().add(Ui.chip(tag));
         }

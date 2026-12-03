@@ -12,25 +12,29 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 
+import java.util.List;
+
 public final class Dialogs {
+
+    private static final String STYLESHEET = stylesheet();
 
     private Dialogs() {
     }
 
+    private static String stylesheet() {
+        var resource = Dialogs.class.getResource("/ui/app.css");
+        return resource == null ? null : resource.toExternalForm();
+    }
+
     public static void style(DialogPane pane) {
-        if (!pane.getStyleClass().contains("app-dialog")) {
-            pane.getStyleClass().add("app-dialog");
-        }
-        String css = Dialogs.class.getResource("/ui/app.css") == null
-                ? null
-                : Dialogs.class.getResource("/ui/app.css").toExternalForm();
-        if (css != null && !pane.getStylesheets().contains(css)) {
-            pane.getStylesheets().add(css);
+        if (STYLESHEET != null && !pane.getStylesheets().contains(STYLESHEET)) {
+            pane.getStylesheets().add(STYLESHEET);
         }
     }
 
     public static void styleButtons(Dialog<?> dialog, ButtonType... primary) {
         DialogPane pane = dialog.getDialogPane();
+        List<ButtonType> highlighted = List.of(primary);
         for (ButtonType type : pane.getButtonTypes()) {
             Node node = pane.lookupButton(type);
             if (node == null) {
@@ -39,23 +43,14 @@ public final class Dialogs {
             if (!node.getStyleClass().contains("btn")) {
                 node.getStyleClass().add("btn");
             }
-            boolean highlighted = type.getButtonData() == ButtonBar.ButtonData.OK_DONE
+            boolean isPrimary = highlighted.contains(type)
+                    || type.getButtonData() == ButtonBar.ButtonData.OK_DONE
                     || type.getButtonData() == ButtonBar.ButtonData.YES;
-            for (ButtonType candidate : primary) {
-                if (candidate.equals(type)) {
-                    highlighted = true;
-                }
-            }
-            if (highlighted) {
-                node.getStyleClass().remove("btn-ghost");
-                if (!node.getStyleClass().contains("btn-primary")) {
-                    node.getStyleClass().add("btn-primary");
-                }
-            } else {
-                node.getStyleClass().remove("btn-primary");
-                if (!node.getStyleClass().contains("btn-ghost")) {
-                    node.getStyleClass().add("btn-ghost");
-                }
+            String keep = isPrimary ? "btn-primary" : "btn-ghost";
+            String drop = isPrimary ? "btn-ghost" : "btn-primary";
+            node.getStyleClass().remove(drop);
+            if (!node.getStyleClass().contains(keep)) {
+                node.getStyleClass().add(keep);
             }
         }
     }

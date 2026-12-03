@@ -22,12 +22,14 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class InterviewService {
 
@@ -127,21 +129,34 @@ public final class InterviewService {
     public InterviewItem setVerdict(InterviewItem item, Verdict verdict) {
         Instant answeredAt = Instant.now(clock);
         interviews.updateVerdict(item.id(), verdict, answeredAt);
-        return new InterviewItem(item.id(), item.interviewId(), item.questionId(), item.topicId(), item.position(),
-                item.topicName(), item.questionText(), item.questionAnswer(), item.difficulty(),
-                verdict, item.comment(), answeredAt);
+        return item.withVerdict(verdict, answeredAt);
     }
 
     public InterviewItem setComment(InterviewItem item, String comment) {
         String clean = comment == null ? "" : comment.trim();
         interviews.updateComment(item.id(), clean);
-        return new InterviewItem(item.id(), item.interviewId(), item.questionId(), item.topicId(), item.position(),
-                item.topicName(), item.questionText(), item.questionAnswer(), item.difficulty(),
-                item.verdict(), clean, item.answeredAt());
+        return item.withComment(clean);
     }
 
     public void saveNote(long interviewId, String note) {
         interviews.updateNote(interviewId, note == null ? "" : note.trim());
+    }
+
+    public void delete(long interviewId) {
+        Interview interview = interviews.findById(interviewId)
+                .orElseThrow(() -> new ValidationException("Собеседование не найдено"));
+        interviews.delete(interview.id());
+    }
+
+    /**
+     * Удаляет все собеседования вместе с оценками. Вопросы, темы и их статистика не затрагиваются.
+     */
+    public int deleteAllHistory() {
+        return interviews.deleteAll();
+    }
+
+    public int count() {
+        return interviews.countAll();
     }
 
     public InterviewReport complete(long interviewId, String note) {
@@ -158,15 +173,18 @@ public final class InterviewService {
                                            List<TopicPlan> plans, List<Draft> drafts) {
         String topicsLabel = String.join(", ", plans.stream().map(TopicPlan::topicName).toList());
         Instant startedAt = Instant.now(clock);
-        long[] interviewId = new long[1];
+        Map<Long, Integer> questionsPerTopic = new HashMap<>();
+        for (Draft draft : drafts) {
+            questionsPerTopic.merge(draft.topic().id(), 1, Integer::sum);
+        }
+        AtomicLong interviewId = new AtomicLong();
         database.inTransaction(() -> {
             long id = interviews.insertInterview(candidateName, type, InterviewStatus.IN_PROGRESS, mode,
                     topicId, topicsLabel, "", startedAt);
-            interviewId[0] = id;
+            interviewId.set(id);
             for (TopicPlan plan : plans) {
-                long actual = drafts.stream().filter(draft -> draft.topic().id() == plan.topicId()).count();
                 interviews.insertInterviewTopic(id, plan.topicId(), plan.topicName(),
-                        plan.requestedCount(), (int) actual);
+                        plan.requestedCount(), questionsPerTopic.getOrDefault(plan.topicId(), 0));
             }
             int position = 1;
             for (Draft draft : drafts) {
@@ -175,7 +193,7 @@ public final class InterviewService {
                         draft.question().difficulty());
             }
         });
-        return load(interviewId[0]);
+        return load(interviewId.get());
     }
 
     private List<Question> sample(List<Question> pool, int count) {

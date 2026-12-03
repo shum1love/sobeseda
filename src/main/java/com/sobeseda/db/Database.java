@@ -7,6 +7,8 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 /**
  * Единственное соединение с SQLite на всё приложение: локальная база не требует пула,
@@ -82,6 +84,12 @@ public final class Database implements AutoCloseable {
                 }
             }
         }
+    }
+
+    public <T> T inTransaction(Supplier<T> work) {
+        AtomicReference<T> result = new AtomicReference<>();
+        inTransaction(() -> result.set(work.get()));
+        return result.get();
     }
 
     private void rollbackQuietly() {

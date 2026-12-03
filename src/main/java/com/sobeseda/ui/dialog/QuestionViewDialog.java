@@ -33,8 +33,7 @@ public final class QuestionViewDialog {
             ButtonType closeType = new ButtonType("Закрыть", ButtonBar.ButtonData.CANCEL_CLOSE);
             ButtonType editType = new ButtonType("Редактировать", ButtonBar.ButtonData.OK_DONE);
 
-            HBox chips = new HBox(6, Ui.chip(question.difficulty().label(),
-                    "chip-" + question.difficulty().cssModifier()));
+            HBox chips = new HBox(6, Ui.difficultyChip(question.difficulty()));
             for (String tag : question.tags()) {
                 chips.getChildren().add(Ui.chip(tag));
             }

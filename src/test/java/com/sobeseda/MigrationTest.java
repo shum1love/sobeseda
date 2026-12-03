@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MigrationTest {
 
-    private static final int LATEST_VERSION = 2;
+    private static final int LATEST_VERSION = 3;
 
     @Test
     void appliesSchemaOnceAndStaysIdempotent() throws SQLException {
@@ -67,6 +67,20 @@ class MigrationTest {
     }
 
     @Test
+    void addsQuestionExternalIdForLibraryExchange() throws SQLException {
+        try (Database database = Database.openInMemory()) {
+            new MigrationRunner().migrate(database);
+            assertTrue(columnExists(database, "question", "external_id"),
+                    "в таблице question нет колонки external_id");
+            try (Statement statement = database.connection().createStatement();
+                 ResultSet resultSet = statement.executeQuery(
+                         "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_question_external'")) {
+                assertTrue(resultSet.next(), "нет уникального индекса idx_question_external");
+            }
+        }
+    }
+
+    @Test
     void upgradesExistingVersionOneDatabase() throws SQLException, IOException {
         try (Database database = Database.openInMemory()) {
             applyVersionOne(database);
@@ -85,6 +99,8 @@ class MigrationTest {
                 }
                 assertTrue(found, "миграция V2 не добавила колонку mode");
             }
+            assertTrue(columnExists(database, "question", "external_id"),
+                    "миграция V3 не добавила колонку external_id");
         }
     }
 
@@ -114,6 +130,18 @@ class MigrationTest {
             }
             statement.execute("CREATE TABLE schema_version (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)");
             statement.execute("INSERT INTO schema_version(version, applied_at) VALUES (1, '2026-01-01T00:00:00Z')");
+        }
+    }
+
+    private boolean columnExists(Database database, String table, String column) throws SQLException {
+        try (Statement statement = database.connection().createStatement();
+             ResultSet resultSet = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (resultSet.next()) {
+                if (column.equals(resultSet.getString("name"))) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 

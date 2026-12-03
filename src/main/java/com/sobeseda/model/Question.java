@@ -5,6 +5,7 @@ import java.util.List;
 
 public record Question(
         long id,
+        String externalId,
         long topicId,
         String text,
         String answer,

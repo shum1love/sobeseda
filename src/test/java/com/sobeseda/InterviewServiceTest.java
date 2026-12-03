@@ -230,6 +230,55 @@ class InterviewServiceTest {
     }
 
     @Test
+    void deletesSingleInterviewAndKeepsLibrary() {
+        Topic topic = fixtures.topicWithQuestions("Java", 2);
+        InterviewSession removed = fixtures.interviews.startTopicInterview("Иван", topic.id(),
+                InterviewMode.REVIEWER);
+        InterviewSession kept = fixtures.interviews.startTopicInterview("Пётр", topic.id(), InterviewMode.SELF);
+        fixtures.interviews.setVerdict(removed.items().get(0), Verdict.PASS);
+        fixtures.interviews.complete(removed.interview().id(), "заметка");
+        fixtures.interviews.setVerdict(kept.items().get(0), Verdict.FAIL);
+
+        fixtures.interviews.delete(removed.interview().id());
+
+        List<InterviewSummary> history = fixtures.interviews.history("");
+        assertEquals(1, history.size());
+        assertEquals("Пётр", history.get(0).candidateName());
+        assertThrows(ValidationException.class, () -> fixtures.interviews.load(removed.interview().id()));
+
+        assertEquals(2, fixtures.questions.countAll());
+        assertEquals(1, fixtures.topics.library("").size());
+        assertEquals(0, fixtures.statistics.dashboard().passCount());
+        assertEquals(1, fixtures.statistics.dashboard().failCount());
+        assertEquals(0, fixtures.statistics.dashboard().interviewCount());
+    }
+
+    @Test
+    void clearsWholeHistoryKeepingLibrary() {
+        Topic topic = fixtures.topicWithQuestions("Java", 2);
+        InterviewSession first = fixtures.interviews.startTopicInterview("Иван", topic.id(),
+                InterviewMode.REVIEWER);
+        InterviewSession second = fixtures.interviews.startTopicInterview("Пётр", topic.id(),
+                InterviewMode.REVIEWER);
+        fixtures.interviews.setVerdict(first.items().get(0), Verdict.PASS);
+        fixtures.interviews.setVerdict(second.items().get(0), Verdict.FAIL);
+
+        int removed = fixtures.interviews.deleteAllHistory();
+
+        assertEquals(2, removed);
+        assertTrue(fixtures.interviews.history("").isEmpty());
+        assertEquals(0, fixtures.statistics.dashboard().ratedCount());
+        assertEquals(2, fixtures.questions.countAll());
+        assertEquals(1, fixtures.topics.library("").size());
+    }
+
+    @Test
+    void rejectsDeletingUnknownInterview() {
+        assertThrows(ValidationException.class, () -> fixtures.interviews.delete(404L));
+        assertEquals(0, fixtures.interviews.deleteAllHistory());
+    }
+
+    @Test
     void reportsUnknownInterviewAsValidationError() {
         assertThrows(ValidationException.class, () -> fixtures.interviews.load(404L));
         assertThrows(ValidationException.class, () -> fixtures.interviews.complete(404L, ""));

@@ -8,6 +8,7 @@ import com.sobeseda.model.InterviewSession;
 import com.sobeseda.model.InterviewSummary;
 import com.sobeseda.model.Topic;
 import com.sobeseda.model.Verdict;
+import com.sobeseda.service.ValidationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -17,6 +18,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PersistenceTest {
@@ -42,7 +44,7 @@ class PersistenceTest {
         try (Database database = Database.open(file)) {
             MigrationRunner runner = new MigrationRunner();
             runner.migrate(database);
-            assertEquals(2, runner.currentVersion(database));
+            assertEquals(3, runner.currentVersion(database));
 
             Fixtures fixtures = new Fixtures(database);
             assertEquals(1, fixtures.topics.library("").size());
@@ -102,6 +104,33 @@ class PersistenceTest {
             assertEquals("Заметка", reloaded.interview().note());
             assertEquals(InterviewMode.SELF, reloaded.interview().mode());
             assertTrue(reloaded.interview().finishedAt() != null);
+        }
+    }
+
+    @Test
+    void deletedInterviewStaysDeletedAfterReopen() {
+        Path file = directory.resolve("delete.db");
+        long interviewId;
+
+        try (Database database = Database.open(file)) {
+            new MigrationRunner().migrate(database);
+            Fixtures fixtures = new Fixtures(database);
+            Topic topic = fixtures.topicWithQuestions("Java", 2);
+            InterviewSession session = fixtures.interviews.startTopicInterview("Иван", topic.id(),
+                    InterviewMode.REVIEWER);
+            fixtures.interviews.setVerdict(session.items().get(0), Verdict.PASS);
+            interviewId = session.interview().id();
+            fixtures.interviews.delete(interviewId);
+        }
+
+        try (Database database = Database.open(file)) {
+            new MigrationRunner().migrate(database);
+            Fixtures fixtures = new Fixtures(database);
+
+            assertTrue(fixtures.interviews.history("").isEmpty());
+            assertEquals(0, fixtures.statistics.dashboard().ratedCount());
+            assertThrows(ValidationException.class, () -> fixtures.interviews.load(interviewId));
+            assertEquals(2, fixtures.questions.countAll());
         }
     }
 

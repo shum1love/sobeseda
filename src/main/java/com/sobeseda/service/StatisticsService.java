@@ -2,13 +2,10 @@ package com.sobeseda.service;
 
 import com.sobeseda.model.DashboardStats;
 import com.sobeseda.model.InterviewStatus;
-import com.sobeseda.model.InterviewSummary;
 import com.sobeseda.model.Verdict;
 import com.sobeseda.repository.InterviewRepository;
 import com.sobeseda.repository.QuestionRepository;
 import com.sobeseda.repository.TopicRepository;
-
-import java.util.List;
 
 public final class StatisticsService {
 
@@ -25,15 +22,12 @@ public final class StatisticsService {
     }
 
     public DashboardStats dashboard() {
-        List<InterviewSummary> recent = interviews.findSummaries().stream()
-                .limit(RECENT_LIMIT)
-                .toList();
         return new DashboardStats(
                 topics.count(),
                 questions.countAll(),
                 interviews.countByStatus(InterviewStatus.COMPLETED),
                 interviews.countByVerdict(Verdict.PASS),
                 interviews.countByVerdict(Verdict.FAIL),
-                recent);
+                interviews.findRecent(RECENT_LIMIT));
     }
 }

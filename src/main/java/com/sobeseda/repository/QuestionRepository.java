@@ -9,6 +9,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,7 +19,7 @@ import java.util.Optional;
 public final class QuestionRepository {
 
     private static final String SELECT = """
-            SELECT id, topic_id, text, answer, notes, difficulty, tags, created_at, updated_at
+            SELECT id, external_id, topic_id, text, answer, notes, difficulty, tags, created_at, updated_at
             FROM question
             """;
 
@@ -56,22 +57,28 @@ public final class QuestionRepository {
         }
     }
 
-    public long insert(long topicId, String text, String answer, String notes,
+    public long insert(long topicId, String externalId, String text, String answer, String notes,
                        Difficulty difficulty, List<String> tags, Instant now) {
         String sql = """
-                INSERT INTO question(topic_id, text, answer, notes, difficulty, tags, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO question(topic_id, external_id, text, answer, notes, difficulty, tags,
+                                     created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
         try (PreparedStatement statement = database.connection()
                 .prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             statement.setLong(1, topicId);
-            statement.setString(2, text);
-            statement.setString(3, answer);
-            statement.setString(4, notes);
-            statement.setString(5, difficulty.name());
-            statement.setString(6, String.join(", ", tags));
-            statement.setString(7, now.toString());
+            if (externalId == null) {
+                statement.setNull(2, Types.VARCHAR);
+            } else {
+                statement.setString(2, externalId);
+            }
+            statement.setString(3, text);
+            statement.setString(4, answer);
+            statement.setString(5, notes);
+            statement.setString(6, difficulty.name());
+            statement.setString(7, String.join(", ", tags));
             statement.setString(8, now.toString());
+            statement.setString(9, now.toString());
             statement.executeUpdate();
             try (ResultSet keys = statement.getGeneratedKeys()) {
                 if (keys.next()) {
@@ -115,6 +122,30 @@ public final class QuestionRepository {
         }
     }
 
+    public void setExternalId(long id, String externalId) {
+        try (PreparedStatement statement = database.connection()
+                .prepareStatement("UPDATE question SET external_id = ? WHERE id = ?")) {
+            statement.setString(1, externalId);
+            statement.setLong(2, id);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAccessException("Не удалось сохранить идентификатор вопроса для обмена", e);
+        }
+    }
+
+    public List<Question> findAll() {
+        try (Statement statement = database.connection().createStatement();
+             ResultSet resultSet = statement.executeQuery(SELECT + " ORDER BY topic_id, id")) {
+            List<Question> questions = new ArrayList<>();
+            while (resultSet.next()) {
+                questions.add(map(resultSet));
+            }
+            return questions;
+        } catch (SQLException e) {
+            throw new DataAccessException("Не удалось загрузить вопросы", e);
+        }
+    }
+
     public int countAll() {
         try (Statement statement = database.connection().createStatement();
              ResultSet resultSet = statement.executeQuery("SELECT COUNT(*) FROM question")) {
@@ -147,6 +178,7 @@ public final class QuestionRepository {
     private Question map(ResultSet resultSet) throws SQLException {
         return new Question(
                 resultSet.getLong("id"),
+                resultSet.getString("external_id"),
                 resultSet.getLong("topic_id"),
                 resultSet.getString("text"),
                 resultSet.getString("answer"),
