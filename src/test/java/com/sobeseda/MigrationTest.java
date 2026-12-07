@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MigrationTest {
 
-    private static final int LATEST_VERSION = 4;
+    private static final int LATEST_VERSION = 5;
 
     @Test
     void appliesSchemaOnceAndStaysIdempotent() throws SQLException {
@@ -93,6 +93,7 @@ class MigrationTest {
     void upgradesExistingVersionOneDatabase() throws SQLException, IOException {
         try (Database database = Database.openInMemory()) {
             applyVersionOne(database);
+            seedInterviewItem(database);
 
             MigrationRunner runner = new MigrationRunner();
             runner.migrate(database);
@@ -112,6 +113,18 @@ class MigrationTest {
                     "миграция V3 не добавила колонку external_id");
             assertTrue(columnExists(database, "question", "library_position"),
                     "миграция V4 не добавила колонку library_position");
+            try (Statement statement = database.connection().createStatement();
+                 ResultSet resultSet = statement.executeQuery(
+                         "SELECT verdict, comment FROM interview_item WHERE id = 1")) {
+                assertTrue(resultSet.next(), "миграция V5 не сохранила вопрос");
+                assertEquals("PASS", resultSet.getString("verdict"));
+                assertEquals("сохранённый комментарий", resultSet.getString("comment"));
+            }
+            try (Statement statement = database.connection().createStatement()) {
+                statement.execute("""
+                        UPDATE interview_item SET verdict = 'SKIP' WHERE id = 1
+                        """);
+            }
         }
     }
 
@@ -141,6 +154,21 @@ class MigrationTest {
             }
             statement.execute("CREATE TABLE schema_version (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)");
             statement.execute("INSERT INTO schema_version(version, applied_at) VALUES (1, '2026-01-01T00:00:00Z')");
+        }
+    }
+
+    private void seedInterviewItem(Database database) throws SQLException {
+        try (Statement statement = database.connection().createStatement()) {
+            statement.execute("""
+                    INSERT INTO interview(candidate_name, type, status, topics_label, started_at)
+                    VALUES ('Кандидат', 'TOPIC', 'IN_PROGRESS', 'Java', '2026-01-01T00:00:00Z')
+                    """);
+            statement.execute("""
+                    INSERT INTO interview_item(interview_id, position, topic_name, question_text, difficulty,
+                                               verdict, comment)
+                    SELECT id, 1, 'Java', 'Вопрос', 'MIDDLE', 'PASS', 'сохранённый комментарий'
+                    FROM interview WHERE candidate_name = 'Кандидат'
+                    """);
         }
     }
 

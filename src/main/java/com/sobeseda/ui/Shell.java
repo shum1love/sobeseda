@@ -68,7 +68,7 @@ public final class Shell extends StackPane implements Navigator {
     }
 
     private VBox sidebar() {
-        VBox brand = new VBox(2, Ui.text("Собес", "brand-name"), Ui.text("Технические собеседования", "brand-sub"));
+        VBox brand = new VBox(2, Ui.text("Sobeseda", "brand-name"), Ui.text("Технические собеседования", "brand-sub"));
 
         VBox nav = new VBox(2, dashboardButton, libraryButton, historyButton);
 

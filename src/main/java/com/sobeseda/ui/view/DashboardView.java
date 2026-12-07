@@ -124,6 +124,9 @@ public final class DashboardView implements Page {
                 Ui.chip(summary.mode().label()),
                 Ui.chip("Зачёт " + summary.pass(), "chip-pass"),
                 Ui.chip("Незачёт " + summary.fail(), "chip-fail"));
+        if (summary.skipped() > 0) {
+            chips.getChildren().add(Ui.chip("Пропущено " + summary.skipped(), "chip-warning"));
+        }
         if (summary.status() == InterviewStatus.IN_PROGRESS) {
             chips.getChildren().add(Ui.chip("Не завершено", "chip-warning"));
         }

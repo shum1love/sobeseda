@@ -86,6 +86,7 @@ public final class HistoryView implements Page {
         table.getColumns().add(numberColumn("Вопросов", 95, InterviewSummary::total));
         table.getColumns().add(numberColumn("Зачёт", 85, InterviewSummary::pass));
         table.getColumns().add(numberColumn("Незачёт", 85, InterviewSummary::fail));
+        table.getColumns().add(numberColumn("Пропущено", 95, InterviewSummary::skipped));
         table.getColumns().add(numberColumn("%", 70, InterviewSummary::successPercent));
 
         table.setRowFactory(view -> {

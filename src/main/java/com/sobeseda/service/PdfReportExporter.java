@@ -41,9 +41,11 @@ public final class PdfReportExporter {
     private static final Color HEAD_BACKGROUND = new Color(0xEE, 0xF1, 0xF6);
     private static final Color PASS_BACKGROUND = new Color(0xEC, 0xF8, 0xF0);
     private static final Color FAIL_BACKGROUND = new Color(0xF9, 0xEC, 0xEC);
+    private static final Color SKIP_BACKGROUND = new Color(0xFB, 0xF5, 0xE8);
     private static final Color UNGRADED_BACKGROUND = new Color(0xF4, 0xF2, 0xE8);
     private static final Color PASS_TEXT = new Color(0x1E, 0x68, 0x3B);
     private static final Color FAIL_TEXT = new Color(0xA5, 0x29, 0x29);
+    private static final Color SKIP_TEXT = new Color(0x8A, 0x62, 0x12);
 
     private static final String[] FONT_CANDIDATES = {
             "C:/Windows/Fonts/segoeui.ttf",
@@ -117,12 +119,13 @@ public final class PdfReportExporter {
             document.add(warningTable);
         }
 
-        PdfPTable summary = new PdfPTable(4);
+        PdfPTable summary = new PdfPTable(5);
         summary.setWidthPercentage(100);
         summary.setSpacingAfter(12f);
         summary.addCell(metric("Всего вопросов", String.valueOf(report.total()), base));
         summary.addCell(metric("Зачёт", String.valueOf(report.pass()), base));
         summary.addCell(metric("Незачёт", String.valueOf(report.fail()), base));
+        summary.addCell(metric("Пропущено", String.valueOf(report.skipped()), base));
         summary.addCell(metric("Без оценки", String.valueOf(report.ungraded()), base));
         document.add(summary);
 
@@ -130,16 +133,16 @@ public final class PdfReportExporter {
         document.add(spaced(new Paragraph(conclusion(report), body), 14f));
 
         document.add(spaced(new Paragraph("Результаты по темам", section), 8f));
-        PdfPTable topics = new PdfPTable(new float[]{4f, 1.2f, 1.2f, 1.2f, 1.2f});
+        PdfPTable topics = new PdfPTable(new float[]{4f, 1.1f, 1.1f, 1.1f, 1.1f, 1.1f});
         topics.setWidthPercentage(100);
         topics.setSpacingAfter(16f);
         topics.setHeaderRows(1);
-        for (String header : List.of("Тема", "Всего", "Зачёт", "Незачёт", "%")) {
+        for (String header : List.of("Тема", "Всего", "Зачёт", "Незачёт", "Пропущено", "%")) {
             topics.addCell(headCell(header, head));
         }
         if (report.topics().isEmpty()) {
             PdfPCell empty = new PdfPCell(new Phrase("В собеседовании нет вопросов.", body));
-            empty.setColspan(5);
+            empty.setColspan(6);
             empty.setBorderColor(LINE);
             empty.setPadding(7f);
             topics.addCell(empty);
@@ -149,6 +152,7 @@ public final class PdfReportExporter {
             topics.addCell(numberCell(String.valueOf(result.total()), body));
             topics.addCell(numberCell(String.valueOf(result.pass()), body));
             topics.addCell(numberCell(String.valueOf(result.fail()), body));
+            topics.addCell(numberCell(String.valueOf(result.skipped()), body));
             topics.addCell(numberCell(result.successPercent() + "%", body));
         }
         document.add(topics);
@@ -190,8 +194,8 @@ public final class PdfReportExporter {
             counters.get(difficulty).add(item.verdict());
         }
 
-        PdfPTable table = new PdfPTable(new float[]{3f, 1.2f, 1.2f, 1.2f, 1.2f});
-        for (String header : List.of("Сложность", "Всего", "Зачёт", "Незачёт", "Без оценки")) {
+        PdfPTable table = new PdfPTable(new float[]{3f, 1.1f, 1.1f, 1.1f, 1.1f, 1.1f});
+        for (String header : List.of("Сложность", "Всего", "Зачёт", "Незачёт", "Пропущено", "Без оценки")) {
             table.addCell(headCell(header, head));
         }
         table.setHeaderRows(1);
@@ -201,6 +205,7 @@ public final class PdfReportExporter {
             table.addCell(numberCell(String.valueOf(result.total), body));
             table.addCell(numberCell(String.valueOf(result.pass), body));
             table.addCell(numberCell(String.valueOf(result.fail), body));
+            table.addCell(numberCell(String.valueOf(result.skipped), body));
             table.addCell(numberCell(String.valueOf(result.ungraded()), body));
         }
         return table;
@@ -218,17 +223,19 @@ public final class PdfReportExporter {
             cell.setBackgroundColor(PASS_BACKGROUND);
         } else if (verdict == Verdict.FAIL) {
             cell.setBackgroundColor(FAIL_BACKGROUND);
+        } else if (verdict == Verdict.SKIP) {
+            cell.setBackgroundColor(SKIP_BACKGROUND);
         } else {
             cell.setBackgroundColor(UNGRADED_BACKGROUND);
         }
 
-        String verdictLabel = verdict == null ? "Без оценки"
-                : verdict == Verdict.PASS ? "Зачёт" : "Незачёт";
+        String verdictLabel = verdict == null ? "Без оценки" : verdict.label();
+        Color verdictColor = verdict == Verdict.SKIP ? SKIP_TEXT : INK;
         Paragraph header = new Paragraph(
                 "Вопрос " + number + " · " + valueOrDash(item.topicName())
                         + " · " + (item.difficulty() == null ? "Средняя" : item.difficulty().label())
                         + " · " + verdictLabel,
-                new Font(base, 9.5f, Font.BOLD, INK));
+                new Font(base, 9.5f, Font.BOLD, verdictColor));
         header.setSpacingAfter(5f);
         cell.addElement(header);
 
@@ -348,6 +355,7 @@ public final class PdfReportExporter {
         private int total;
         private int pass;
         private int fail;
+        private int skipped;
 
         private void add(Verdict verdict) {
             total++;
@@ -355,11 +363,13 @@ public final class PdfReportExporter {
                 pass++;
             } else if (verdict == Verdict.FAIL) {
                 fail++;
+            } else if (verdict == Verdict.SKIP) {
+                skipped++;
             }
         }
 
         private int ungraded() {
-            return total - pass - fail;
+            return total - pass - fail - skipped;
         }
     }
 

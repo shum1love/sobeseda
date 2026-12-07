@@ -7,6 +7,7 @@ import com.sobeseda.model.InterviewItem;
 import com.sobeseda.model.InterviewReport;
 import com.sobeseda.model.InterviewStatus;
 import com.sobeseda.model.TopicResult;
+import com.sobeseda.model.Verdict;
 import com.sobeseda.service.PdfReportExporter;
 import com.sobeseda.ui.Format;
 import com.sobeseda.ui.Navigator;
@@ -87,6 +88,7 @@ public final class ReportView implements Page {
         root.getChildren().add(summaryCard(report));
         root.getChildren().add(topicsCard(report));
         root.getChildren().add(failedCard(report));
+        root.getChildren().add(skippedCard(report));
         root.getChildren().add(noteCard(report));
     }
 
@@ -99,6 +101,7 @@ public final class ReportView implements Page {
                 metric("Всего вопросов", String.valueOf(report.total())),
                 metric("Зачёт", String.valueOf(report.pass())),
                 metric("Незачёт", String.valueOf(report.fail())),
+                metric("Пропущено", String.valueOf(report.skipped())),
                 metric("Без оценки", String.valueOf(report.ungraded())));
         headline.setAlignment(Pos.CENTER_LEFT);
 
@@ -132,6 +135,7 @@ public final class ReportView implements Page {
         for (TopicResult result : report.topics()) {
             Label name = Ui.text(result.topicName(), "h3");
             Label counts = Ui.text("Зачёт " + result.pass() + " · Незачёт " + result.fail()
+                    + (result.skipped() > 0 ? " · Пропущено " + result.skipped() : "")
                     + (result.ungraded() > 0 ? " · Без оценки " + result.ungraded() : ""), "small", "muted");
             Label percent = Ui.text(Format.percent(result.successPercent()), "h3");
             HBox row = new HBox(12, name, Ui.grow(), counts, percent);
@@ -159,6 +163,26 @@ public final class ReportView implements Page {
             comment.setMaxWidth(760);
             VBox block = new VBox(6, topic, question, comment);
             block.getStyleClass().add("fail-block");
+            card.getChildren().add(block);
+        }
+        return card;
+    }
+
+    private VBox skippedCard(InterviewReport report) {
+        VBox card = Ui.card(Ui.text("Пропущенные вопросы", "h2"));
+        var skippedItems = report.items().stream()
+                .filter(item -> item.verdict() == Verdict.SKIP)
+                .toList();
+        if (skippedItems.isEmpty()) {
+            card.getChildren().add(Ui.text("Пропущенных вопросов нет.", "muted"));
+            return card;
+        }
+        for (InterviewItem item : skippedItems) {
+            Label topic = Ui.text(item.topicName() + " · " + item.difficulty().label(), "small", "muted");
+            Label question = Ui.wrap(item.questionText());
+            question.setMaxWidth(760);
+            VBox block = new VBox(6, topic, question);
+            block.getStyleClass().add("skip-block");
             card.getChildren().add(block);
         }
         return card;

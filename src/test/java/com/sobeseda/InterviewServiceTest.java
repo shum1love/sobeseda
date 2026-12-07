@@ -187,12 +187,26 @@ class InterviewServiceTest {
     }
 
     @Test
+    void persistsSkippedVerdictWithoutTreatingItAsRated() {
+        Topic topic = fixtures.topicWithQuestions("Java", 1);
+        InterviewSession session = fixtures.interviews.startTopicInterview("Анна", topic.id(),
+                InterviewMode.REVIEWER);
+
+        InterviewItem skipped = fixtures.interviews.setVerdict(session.items().get(0), Verdict.SKIP);
+
+        assertEquals(Verdict.SKIP, skipped.verdict());
+        assertFalse(skipped.rated());
+        assertEquals(Verdict.SKIP, fixtures.interviews.load(session.interview().id()).items().get(0).verdict());
+    }
+
+    @Test
     void completesInterviewAndKeepsReportStable() {
         Topic topic = fixtures.topicWithQuestions("Java", 3);
         InterviewSession session = fixtures.interviews.startTopicInterview("Анна", topic.id(),
                 InterviewMode.SELF);
         fixtures.interviews.setVerdict(session.items().get(0), Verdict.PASS);
         fixtures.interviews.setVerdict(session.items().get(1), Verdict.FAIL);
+        fixtures.interviews.setVerdict(session.items().get(2), Verdict.SKIP);
 
         InterviewReport report = fixtures.interviews.complete(session.interview().id(), "Сильный кандидат");
 
@@ -202,7 +216,8 @@ class InterviewServiceTest {
         assertEquals(3, report.total());
         assertEquals(1, report.pass());
         assertEquals(1, report.fail());
-        assertEquals(1, report.ungraded());
+        assertEquals(1, report.skipped());
+        assertEquals(0, report.ungraded());
         assertEquals(50, report.successPercent());
         assertEquals("Сильный кандидат", report.note());
         assertEquals(1, report.failedItems().size());

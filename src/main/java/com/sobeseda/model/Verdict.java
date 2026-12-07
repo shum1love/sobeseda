@@ -3,7 +3,8 @@ package com.sobeseda.model;
 public enum Verdict {
 
     PASS("Зачёт"),
-    FAIL("Незачёт");
+    FAIL("Незачёт"),
+    SKIP("Пропущен");
 
     private final String label;
 

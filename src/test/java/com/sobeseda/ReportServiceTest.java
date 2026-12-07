@@ -85,6 +85,23 @@ class ReportServiceTest {
     }
 
     @Test
+    void countsSkippedSeparatelyAndExcludesThemFromSuccessPercent() {
+        Topic topic = fixtures.topicWithQuestions("Java", 4);
+        InterviewSession session = fixtures.interviews.startTopicInterview("Анна", topic.id(),
+                InterviewMode.REVIEWER);
+        fixtures.interviews.setVerdict(session.items().get(0), Verdict.PASS);
+        fixtures.interviews.setVerdict(session.items().get(1), Verdict.SKIP);
+
+        InterviewReport report = fixtures.reports.build(session.interview().id());
+
+        assertEquals(1, report.skipped());
+        assertEquals(2, report.ungraded());
+        assertEquals(1, report.topics().get(0).skipped());
+        assertEquals(2, report.topics().get(0).ungraded());
+        assertEquals(100, report.successPercent());
+    }
+
+    @Test
     void reportReflectsNoteFromCompletion() {
         Topic topic = fixtures.topicWithQuestions("Java", 1);
         InterviewSession session = fixtures.interviews.startTopicInterview("Анна", topic.id(),

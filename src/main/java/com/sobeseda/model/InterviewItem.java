@@ -17,7 +17,7 @@ public record InterviewItem(
         Instant answeredAt) {
 
     public boolean rated() {
-        return verdict != null;
+        return verdict == Verdict.PASS || verdict == Verdict.FAIL;
     }
 
     public InterviewItem withVerdict(Verdict newVerdict, Instant at) {

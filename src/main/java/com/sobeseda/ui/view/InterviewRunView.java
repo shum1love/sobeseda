@@ -55,6 +55,7 @@ public final class InterviewRunView implements Page {
     private final TextArea commentField = new TextArea();
     private final Button passButton = Ui.button("Зачёт ✓", "btn-pass");
     private final Button failButton = Ui.button("Незачёт ✕", "btn-fail");
+    private final Button skipButton = Ui.button("Пропустить →", "btn-skip");
     private final Button answerToggle = Ui.button("Показать ответ", "btn-ghost");
     private final Button prevButton = Ui.button("← Назад");
     private final Button nextButton = Ui.button("Вперёд →", "btn-primary");
@@ -144,7 +145,8 @@ public final class InterviewRunView implements Page {
 
         passButton.setOnAction(event -> rate(Verdict.PASS));
         failButton.setOnAction(event -> rate(Verdict.FAIL));
-        HBox verdicts = new HBox(10, passButton, failButton);
+        skipButton.setOnAction(event -> rate(Verdict.SKIP));
+        HBox verdicts = new HBox(10, passButton, failButton, skipButton);
 
         commentField.setPromptText("Комментарий интервьюера к ответу");
         commentField.setWrapText(true);
@@ -167,7 +169,7 @@ public final class InterviewRunView implements Page {
     private Node footer() {
         prevButton.setOnAction(event -> move(-1));
         nextButton.setOnAction(event -> move(1));
-        Label hint = Ui.text("← → вопросы · 1 зачёт · 2 незачёт · пробел — ответ · оценка сохраняется сразу",
+        Label hint = Ui.text("← → вопросы · 1 зачёт · 2 незачёт · 3 пропуск · пробел — ответ · отметка сохраняется сразу",
                 "small", "muted");
         HBox footer = new HBox(10, prevButton, nextButton, Ui.grow(), hint);
         footer.setAlignment(Pos.CENTER_LEFT);
@@ -196,6 +198,10 @@ public final class InterviewRunView implements Page {
             }
             case DIGIT2, NUMPAD2 -> {
                 rate(Verdict.FAIL);
+                event.consume();
+            }
+            case DIGIT3, NUMPAD3 -> {
+                rate(Verdict.SKIP);
                 event.consume();
             }
             case SPACE, ENTER -> {
@@ -255,8 +261,10 @@ public final class InterviewRunView implements Page {
         InterviewItem item = items.get(index);
         Ui.setClass(passButton, "selected", item.verdict() == Verdict.PASS);
         Ui.setClass(failButton, "selected", item.verdict() == Verdict.FAIL);
+        Ui.setClass(skipButton, "selected", item.verdict() == Verdict.SKIP);
         passButton.setDisable(!editable);
         failButton.setDisable(!editable);
+        skipButton.setDisable(!editable);
     }
 
     private void updateNavigation() {
@@ -274,6 +282,8 @@ public final class InterviewRunView implements Page {
                 Ui.addClass(button, "pass");
             } else if (item.verdict() == Verdict.FAIL) {
                 Ui.addClass(button, "fail");
+            } else if (item.verdict() == Verdict.SKIP) {
+                Ui.addClass(button, "skip");
             }
             int target = position;
             button.setOnAction(event -> goTo(target));
@@ -346,7 +356,7 @@ public final class InterviewRunView implements Page {
 
     private void finishInterview() {
         saveComment();
-        int ungraded = (int) items.stream().filter(item -> !item.rated()).count();
+        int ungraded = (int) items.stream().filter(item -> item.verdict() == null).count();
         if (ungraded > 0) {
             boolean confirmed = Dialogs.confirm(Ui.window(root), "Завершить собеседование?",
                     "Без оценки осталось " + Format.questions(ungraded)

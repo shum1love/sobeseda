@@ -38,13 +38,14 @@ class PersistenceTest {
             InterviewSession session = fixtures.interviews.startTopicInterview("Иван", topic.id(),
                     InterviewMode.REVIEWER);
             fixtures.interviews.setVerdict(session.items().get(0), Verdict.PASS);
+            fixtures.interviews.setVerdict(session.items().get(1), Verdict.SKIP);
             interviewId = session.interview().id();
         }
 
         try (Database database = Database.open(file)) {
             MigrationRunner runner = new MigrationRunner();
             runner.migrate(database);
-            assertEquals(4, runner.currentVersion(database));
+            assertEquals(5, runner.currentVersion(database));
 
             Fixtures fixtures = new Fixtures(database);
             assertEquals(1, fixtures.topics.library("").size());
@@ -54,11 +55,14 @@ class PersistenceTest {
             assertEquals(1, history.size());
             assertEquals("Иван", history.get(0).candidateName());
             assertEquals(1, history.get(0).pass());
+            assertEquals(1, history.get(0).skipped());
+            assertEquals(0, history.get(0).ungraded());
             assertEquals(InterviewMode.REVIEWER, history.get(0).mode());
 
             InterviewSession reloaded = fixtures.interviews.load(interviewId);
             assertEquals(2, reloaded.items().size());
             assertEquals(Verdict.PASS, reloaded.items().get(0).verdict());
+            assertEquals(Verdict.SKIP, reloaded.items().get(1).verdict());
             assertEquals(InterviewMode.REVIEWER, reloaded.interview().mode());
         }
     }

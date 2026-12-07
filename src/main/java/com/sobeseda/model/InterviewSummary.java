@@ -15,10 +15,11 @@ public record InterviewSummary(
         Instant finishedAt,
         int total,
         int pass,
-        int fail) {
+        int fail,
+        int skipped) {
 
     public int ungraded() {
-        return Math.max(0, total - pass - fail);
+        return Math.max(0, total - pass - fail - skipped);
     }
 
     public int successPercent() {

@@ -194,6 +194,14 @@
     -fx-padding: 12;
 }
 
+.skip-block {
+    -fx-background-color: #1B1913;
+    -fx-background-radius: 10;
+    -fx-border-color: #3A301D;
+    -fx-border-radius: 10;
+    -fx-padding: 12;
+}
+
 .row-hover {
     -fx-background-radius: 10;
     -fx-padding: 10;
@@ -320,6 +328,36 @@
     -fx-background-color: #2E1518;
     -fx-border-color: #5C2A30;
     -fx-text-fill: -red;
+}
+
+.btn-skip {
+    -fx-background-color: -surface;
+    -fx-border-color: -border;
+    -fx-text-fill: -muted;
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+    -fx-padding: 10 24 10 24;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+}
+
+.btn-skip.selected {
+    -fx-background-color: #2E2413;
+    -fx-border-color: #765519;
+    -fx-text-fill: -amber;
+}
+
+.btn-skip.selected:hover {
+    -fx-background-color: #3A2D17;
+}
+
+.btn-skip:hover {
+    -fx-background-color: -surface-hover;
+    -fx-border-color: -border-strong;
+}
+
+.btn-skip:focused {
+    -fx-border-color: -accent;
 }
 
 .segmented .toggle-button {
@@ -631,6 +669,10 @@
 
 .q-nav-button.fail {
     -fx-text-fill: -red;
+}
+
+.q-nav-button.skip {
+    -fx-text-fill: -amber;
 }
 
 .interview-body {

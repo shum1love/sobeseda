@@ -19,7 +19,8 @@ public final class MigrationRunner {
             new Migration(1, "/db/migration/V1__init.sql"),
             new Migration(2, "/db/migration/V2__interview_mode.sql"),
             new Migration(3, "/db/migration/V3__question_external_id.sql"),
-            new Migration(4, "/db/migration/V4__question_library_position.sql")
+            new Migration(4, "/db/migration/V4__question_library_position.sql"),
+            new Migration(5, "/db/migration/V5__skipped_interview_items.sql")
     );
 
     public void migrate(Database database) {

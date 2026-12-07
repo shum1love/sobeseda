@@ -31,16 +31,18 @@ public final class ReportService {
 
         int pass = 0;
         int fail = 0;
+        int skipped = 0;
         List<TopicResult> topics = new ArrayList<>();
         for (Map.Entry<String, TopicCounters> entry : perTopic.entrySet()) {
             TopicCounters counters = entry.getValue();
             pass += counters.pass;
             fail += counters.fail;
-            topics.add(new TopicResult(entry.getKey(), counters.total, counters.pass, counters.fail,
+            skipped += counters.skipped;
+            topics.add(new TopicResult(entry.getKey(), counters.total, counters.pass, counters.fail, counters.skipped,
                     counters.ungraded()));
         }
-        return new InterviewReport(interview, items, topics, items.size(), pass, fail,
-                items.size() - pass - fail, interview.note());
+        return new InterviewReport(interview, items, topics, items.size(), pass, fail, skipped,
+                items.size() - pass - fail - skipped, interview.note());
     }
 
     private static final class TopicCounters {
@@ -48,6 +50,7 @@ public final class ReportService {
         private int total;
         private int pass;
         private int fail;
+        private int skipped;
 
         private void add(Verdict verdict) {
             total++;
@@ -55,11 +58,13 @@ public final class ReportService {
                 pass++;
             } else if (verdict == Verdict.FAIL) {
                 fail++;
+            } else if (verdict == Verdict.SKIP) {
+                skipped++;
             }
         }
 
         private int ungraded() {
-            return total - pass - fail;
+            return total - pass - fail - skipped;
         }
     }
 }

@@ -34,7 +34,7 @@ public final class App extends Application {
         Scene scene = new Scene(shell, 1400, 880);
         scene.getStylesheets().add(Objects.requireNonNull(App.class.getResource("/ui/app.css")).toExternalForm());
 
-        stage.setTitle("Собес — менеджер технических собеседований");
+        stage.setTitle("Sobeseda — менеджер технических собеседований");
         stage.setMinWidth(1180);
         stage.setMinHeight(760);
         stage.setScene(scene);

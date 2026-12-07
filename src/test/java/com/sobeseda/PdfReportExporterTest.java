@@ -27,11 +27,12 @@ class PdfReportExporterTest {
     @Test
     void exportsReadablePdfWithCyrillicReport() throws IOException {
         try (Fixtures fixtures = new Fixtures()) {
-            Topic topic = fixtures.topicWithQuestions("Java Core", 2);
+            Topic topic = fixtures.topicWithQuestions("Java Core", 3);
             InterviewSession session = fixtures.interviews.startTopicInterview("Иван Петров", topic.id(),
                     InterviewMode.SELF);
             fixtures.interviews.setVerdict(session.items().get(0), Verdict.PASS);
             fixtures.interviews.setVerdict(session.items().get(1), Verdict.FAIL);
+            fixtures.interviews.setVerdict(session.items().get(2), Verdict.SKIP);
             fixtures.interviews.setComment(session.items().get(1), "Не объяснил устройство кучи");
             InterviewReport report = fixtures.interviews.complete(session.interview().id(),
                     "Рекомендую на Middle");
@@ -48,6 +49,8 @@ class PdfReportExporterTest {
             assertTrue(text.contains("Иван Петров"));
             assertTrue(text.contains("Результаты по темам"));
             assertTrue(text.contains("Результаты по сложности"));
+            assertTrue(text.contains("Пропущено"));
+            assertTrue(text.contains("Пропущен"));
             assertTrue(text.contains("Разбор вопросов"));
             assertTrue(text.contains("Эталонный ответ 2"));
             assertTrue(text.contains("Не объяснил устройство кучи"));

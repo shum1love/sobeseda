@@ -11,6 +11,7 @@ public record InterviewReport(
         int total,
         int pass,
         int fail,
+        int skipped,
         int ungraded,
         String note) {
 

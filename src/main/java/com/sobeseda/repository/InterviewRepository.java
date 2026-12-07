@@ -27,7 +27,8 @@ public final class InterviewRepository {
             SELECT i.id, i.candidate_name, i.type, i.status, i.mode, i.topics_label, i.started_at, i.finished_at,
                    COUNT(ii.id) AS total,
                    COALESCE(SUM(CASE WHEN ii.verdict = 'PASS' THEN 1 ELSE 0 END), 0) AS pass_count,
-                   COALESCE(SUM(CASE WHEN ii.verdict = 'FAIL' THEN 1 ELSE 0 END), 0) AS fail_count
+                   COALESCE(SUM(CASE WHEN ii.verdict = 'FAIL' THEN 1 ELSE 0 END), 0) AS fail_count,
+                   COALESCE(SUM(CASE WHEN ii.verdict = 'SKIP' THEN 1 ELSE 0 END), 0) AS skipped_count
             FROM interview i
             LEFT JOIN interview_item ii ON ii.interview_id = i.id
             GROUP BY i.id
@@ -255,7 +256,8 @@ public final class InterviewRepository {
                 parseInstant(resultSet.getString("finished_at")),
                 resultSet.getInt("total"),
                 resultSet.getInt("pass_count"),
-                resultSet.getInt("fail_count"));
+                resultSet.getInt("fail_count"),
+                resultSet.getInt("skipped_count"));
     }
 
     public int countByStatus(InterviewStatus status) {

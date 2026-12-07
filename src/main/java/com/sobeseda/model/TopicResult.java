@@ -7,6 +7,7 @@ public record TopicResult(
         int total,
         int pass,
         int fail,
+        int skipped,
         int ungraded) {
 
     public int successPercent() {
