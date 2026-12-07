@@ -38,6 +38,7 @@ public final class NewInterviewDialog {
         candidate.setPromptText("Имя и фамилия кандидата");
 
         ModePicker modePicker = new ModePicker();
+        CheckBox randomOrder = new CheckBox("В случайном порядке");
 
         List<TopicListItem> topics = context.topics().library("");
         List<Row> rows = new ArrayList<>();
@@ -50,7 +51,8 @@ public final class NewInterviewDialog {
 
         VBox content = new VBox(14,
                 Dialogs.field("Кандидат", candidate),
-                modePicker.node());
+                modePicker.node(),
+                randomOrder);
         if (topics.isEmpty()) {
             content.getChildren().add(Ui.emptyState("Библиотека пуста",
                     "Сначала создайте темы и добавьте в них вопросы — тогда можно будет собрать собеседование.",
@@ -60,7 +62,7 @@ public final class NewInterviewDialog {
             list.setPrefViewportHeight(280);
             content.getChildren().add(new VBox(8, Ui.text("Темы и количество вопросов", "small", "muted"), list));
             content.getChildren().add(Ui.text("По умолчанию " + DEFAULT_COUNT
-                    + " вопросов на каждую выбранную тему. Вопросы берутся случайно, без повторов.", "small", "muted"));
+                    + " вопросов на каждую выбранную тему. Вопросы берутся без повторов.", "small", "muted"));
         }
         content.setPrefWidth(560);
 
@@ -83,7 +85,8 @@ public final class NewInterviewDialog {
                         event.consume();
                         return null;
                     }
-                    return context.interviews().startFullInterview(candidate.getText(), plans, modePicker.mode());
+                    return context.interviews().startFullInterview(candidate.getText(), plans,
+                            modePicker.mode(), randomOrder.isSelected());
                 },
                 session -> onStarted.accept(session.interview().id()));
     }

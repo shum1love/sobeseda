@@ -25,6 +25,7 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -69,6 +70,21 @@ class InterviewServiceTest {
 
         assertEquals(List.of("Java: вопрос 1", "Java: вопрос 2", "Java: вопрос 3"),
                 session.items().stream().map(InterviewItem::questionText).toList());
+    }
+
+    @Test
+    void topicInterviewCanUseRandomQuestionOrder() {
+        Topic topic = fixtures.topicWithQuestions("Java", 3);
+        List<String> sequential = List.of("Java: вопрос 1", "Java: вопрос 2", "Java: вопрос 3");
+
+        InterviewSession session = fixtures.interviews.startTopicInterview("Иван Петров", topic.id(),
+                InterviewMode.REVIEWER, true);
+
+        List<String> randomized = session.items().stream()
+                .map(InterviewItem::questionText)
+                .toList();
+        assertEquals(3, randomized.stream().distinct().count());
+        assertNotEquals(sequential, randomized);
     }
 
     @Test

@@ -21,6 +21,7 @@ import com.sobeseda.repository.TopicRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,6 +40,7 @@ public final class InterviewService {
     private final QuestionRepository questions;
     private final TopicRepository topics;
     private final ReportService reports;
+    private final Random random;
     private final Clock clock;
 
     public InterviewService(Database database, InterviewRepository interviews, QuestionRepository questions,
@@ -48,6 +50,7 @@ public final class InterviewService {
         this.questions = questions;
         this.topics = topics;
         this.reports = reports;
+        this.random = random;
         this.clock = clock;
     }
 
@@ -63,6 +66,11 @@ public final class InterviewService {
     }
 
     public InterviewSession startTopicInterview(String candidateName, long topicId, InterviewMode mode) {
+        return startTopicInterview(candidateName, topicId, mode, false);
+    }
+
+    public InterviewSession startTopicInterview(String candidateName, long topicId, InterviewMode mode,
+                                                boolean randomOrder) {
         String candidate = requireCandidate(candidateName);
         Topic topic = topics.findById(topicId)
                 .orElseThrow(() -> new ValidationException("Тема не найдена"));
@@ -70,13 +78,18 @@ public final class InterviewService {
         if (pool.isEmpty()) {
             throw new ValidationException("В теме «" + topic.name() + "» нет вопросов");
         }
-        List<Question> picked = sample(pool, pool.size());
+        List<Question> picked = sample(pool, pool.size(), randomOrder);
         List<Draft> drafts = picked.stream().map(question -> new Draft(topic, question)).toList();
         List<TopicPlan> plan = List.of(new TopicPlan(topic.id(), topic.name(), picked.size()));
         return createSession(candidate, InterviewType.TOPIC, normalizeMode(mode), topic.id(), plan, drafts);
     }
 
     public InterviewSession startFullInterview(String candidateName, List<TopicPlan> plans, InterviewMode mode) {
+        return startFullInterview(candidateName, plans, mode, false);
+    }
+
+    public InterviewSession startFullInterview(String candidateName, List<TopicPlan> plans, InterviewMode mode,
+                                               boolean randomOrder) {
         String candidate = requireCandidate(candidateName);
         List<TopicPlan> requested = normalize(plans);
         if (requested.isEmpty()) {
@@ -92,7 +105,7 @@ public final class InterviewService {
                 continue;
             }
             int take = Math.min(plan.requestedCount(), pool.size());
-            List<Question> picked = sample(pool, take);
+            List<Question> picked = sample(pool, take, randomOrder);
             effective.add(new TopicPlan(topic.id(), topic.name(), take));
             for (Question question : picked) {
                 drafts.add(new Draft(topic, question));
@@ -193,8 +206,11 @@ public final class InterviewService {
         return load(interviewId.get());
     }
 
-    private List<Question> sample(List<Question> pool, int count) {
+    private List<Question> sample(List<Question> pool, int count, boolean randomOrder) {
         List<Question> copy = new ArrayList<>(pool);
+        if (randomOrder) {
+            Collections.shuffle(copy, random);
+        }
         return copy.subList(0, Math.min(count, copy.size()));
     }
 
