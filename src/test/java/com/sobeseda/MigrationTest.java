@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MigrationTest {
 
-    private static final int LATEST_VERSION = 3;
+    private static final int LATEST_VERSION = 4;
 
     @Test
     void appliesSchemaOnceAndStaysIdempotent() throws SQLException {
@@ -81,6 +81,15 @@ class MigrationTest {
     }
 
     @Test
+    void addsQuestionLibraryPositionColumn() throws SQLException {
+        try (Database database = Database.openInMemory()) {
+            new MigrationRunner().migrate(database);
+            assertTrue(columnExists(database, "question", "library_position"),
+                    "в таблице question нет колонки library_position");
+        }
+    }
+
+    @Test
     void upgradesExistingVersionOneDatabase() throws SQLException, IOException {
         try (Database database = Database.openInMemory()) {
             applyVersionOne(database);
@@ -101,6 +110,8 @@ class MigrationTest {
             }
             assertTrue(columnExists(database, "question", "external_id"),
                     "миграция V3 не добавила колонку external_id");
+            assertTrue(columnExists(database, "question", "library_position"),
+                    "миграция V4 не добавила колонку library_position");
         }
     }
 

@@ -16,7 +16,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -88,7 +87,7 @@ public final class LibraryService {
         for (TopicListItem topic : all) {
             Set<String> usedIds = new HashSet<>();
             List<LibraryQuestion> items = new ArrayList<>();
-            for (Question question : questions.list(topic.id(), "", null)) {
+            for (Question question : questions.listInLibraryOrder(topic.id())) {
                 String id = question.externalId();
                 if (id == null || id.isBlank()) {
                     id = Slugs.unique(Slugs.of(question.text()), usedIds);
@@ -98,7 +97,6 @@ public final class LibraryService {
                 items.add(new LibraryQuestion(id, question.difficulty().name(), question.tags(),
                         question.text(), question.answer(), question.notes()));
             }
-            items.sort(Comparator.comparing(LibraryQuestion::id));
             questionCount += items.size();
 
             String fileName = Slugs.unique(Slugs.of(topic.name()), usedFileNames);
@@ -126,6 +124,7 @@ public final class LibraryService {
         }
 
         Set<String> seenIds = new HashSet<>();
+        int position = 0;
         for (LibraryQuestion incoming : document.questions()) {
             String id = trimToEmpty(incoming.id());
             String text = trimToEmpty(incoming.text());
@@ -154,6 +153,7 @@ public final class LibraryService {
                 } else {
                     counters.unchanged++;
                 }
+                questions.setLibraryPosition(existing.id(), position++);
                 continue;
             }
 
@@ -165,10 +165,12 @@ public final class LibraryService {
                 }
                 byText.remove(normalizeText(text));
                 counters.updated++;
+                questions.setLibraryPosition(adopted.id(), position++);
                 continue;
             }
 
-            questions.create(topic.id(), id, text, answer, notes, difficulty, tags);
+            Question created = questions.create(topic.id(), id, text, answer, notes, difficulty, tags);
+            questions.setLibraryPosition(created.id(), position++);
             counters.added++;
         }
     }

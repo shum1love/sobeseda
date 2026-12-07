@@ -61,6 +61,17 @@ class InterviewServiceTest {
     }
 
     @Test
+    void topicInterviewKeepsRepositoryQuestionOrder() {
+        Topic topic = fixtures.topicWithQuestions("Java", 3);
+
+        InterviewSession session = fixtures.interviews.startTopicInterview("Иван Петров", topic.id(),
+                InterviewMode.REVIEWER);
+
+        assertEquals(List.of("Java: вопрос 1", "Java: вопрос 2", "Java: вопрос 3"),
+                session.items().stream().map(InterviewItem::questionText).toList());
+    }
+
+    @Test
     void storesAndExposesInterviewMode() {
         Topic topic = fixtures.topicWithQuestions("Java", 1);
 

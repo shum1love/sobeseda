@@ -44,7 +44,7 @@ class PersistenceTest {
         try (Database database = Database.open(file)) {
             MigrationRunner runner = new MigrationRunner();
             runner.migrate(database);
-            assertEquals(3, runner.currentVersion(database));
+            assertEquals(4, runner.currentVersion(database));
 
             Fixtures fixtures = new Fixtures(database);
             assertEquals(1, fixtures.topics.library("").size());

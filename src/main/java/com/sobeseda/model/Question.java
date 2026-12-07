@@ -12,6 +12,7 @@ public record Question(
         String notes,
         Difficulty difficulty,
         List<String> tags,
+        Integer libraryPosition,
         Instant createdAt,
         Instant updatedAt) {
 }

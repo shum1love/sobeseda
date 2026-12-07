@@ -3,6 +3,7 @@ package com.sobeseda;
 import com.sobeseda.model.Difficulty;
 import com.sobeseda.model.Question;
 import com.sobeseda.model.Topic;
+import com.sobeseda.model.TopicListItem;
 import com.sobeseda.service.LibraryService;
 import com.sobeseda.service.ValidationException;
 import org.junit.jupiter.api.AfterEach;
@@ -238,6 +239,35 @@ class LibraryServiceTest {
 
         Path missing = directory.resolve("нет такой папки");
         assertThrows(ValidationException.class, () -> fixtures.library.importDirectory(missing));
+    }
+
+    @Test
+    void preservesJsonQuestionOrderOnImportAndExport() throws IOException {
+        writeFile("java.json", """
+                {
+                  "version": 1,
+                  "topic": "Java",
+                  "questions": [
+                    { "id": "q-third-id", "text": "Первый по порядку", "answer": "Ответ 1" },
+                    { "id": "q-first-id", "text": "Второй по порядку", "answer": "Ответ 2" },
+                    { "id": "q-second-id", "text": "Третий по порядку", "answer": "Ответ 3" }
+                  ]
+                }
+                """);
+
+        fixtures.library.importDirectory(directory);
+        TopicListItem topic = fixtures.topics.library("").get(0);
+
+        assertEquals(List.of("Первый по порядку", "Второй по порядку", "Третий по порядку"),
+                fixtures.questions.listInLibraryOrder(topic.id()).stream()
+                        .map(Question::text)
+                        .toList());
+
+        Path exported = directory.resolve("export");
+        fixtures.library.exportDirectory(exported);
+        String json = Files.readString(exported.resolve("java.json"), StandardCharsets.UTF_8);
+        assertTrue(json.indexOf("Первый по порядку") < json.indexOf("Второй по порядку"));
+        assertTrue(json.indexOf("Второй по порядку") < json.indexOf("Третий по порядку"));
     }
 
     @Test

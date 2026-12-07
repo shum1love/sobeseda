@@ -36,6 +36,10 @@ public final class QuestionService {
                 .toList();
     }
 
+    public List<Question> listInLibraryOrder(long topicId) {
+        return questions.findByTopic(topicId);
+    }
+
     public Question require(long id) {
         return questions.findById(id)
                 .orElseThrow(() -> new ValidationException("Вопрос не найден"));
@@ -88,6 +92,11 @@ public final class QuestionService {
             throw new ValidationException("Идентификатор вопроса для обмена не может быть пустым");
         }
         questions.setExternalId(question.id(), clean);
+    }
+
+    public void setLibraryPosition(long id, int position) {
+        require(id);
+        questions.setLibraryPosition(id, position);
     }
 
     public int countAll() {

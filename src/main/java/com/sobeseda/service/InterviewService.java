@@ -21,7 +21,6 @@ import com.sobeseda.repository.TopicRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,7 +39,6 @@ public final class InterviewService {
     private final QuestionRepository questions;
     private final TopicRepository topics;
     private final ReportService reports;
-    private final Random random;
     private final Clock clock;
 
     public InterviewService(Database database, InterviewRepository interviews, QuestionRepository questions,
@@ -50,7 +48,6 @@ public final class InterviewService {
         this.questions = questions;
         this.topics = topics;
         this.reports = reports;
-        this.random = random;
         this.clock = clock;
     }
 
@@ -198,7 +195,6 @@ public final class InterviewService {
 
     private List<Question> sample(List<Question> pool, int count) {
         List<Question> copy = new ArrayList<>(pool);
-        Collections.shuffle(copy, random);
         return copy.subList(0, Math.min(count, copy.size()));
     }
 

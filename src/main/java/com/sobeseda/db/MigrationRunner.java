@@ -18,7 +18,8 @@ public final class MigrationRunner {
     private static final List<Migration> MIGRATIONS = List.of(
             new Migration(1, "/db/migration/V1__init.sql"),
             new Migration(2, "/db/migration/V2__interview_mode.sql"),
-            new Migration(3, "/db/migration/V3__question_external_id.sql")
+            new Migration(3, "/db/migration/V3__question_external_id.sql"),
+            new Migration(4, "/db/migration/V4__question_library_position.sql")
     );
 
     public void migrate(Database database) {

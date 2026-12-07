@@ -19,7 +19,8 @@ import java.util.Optional;
 public final class QuestionRepository {
 
     private static final String SELECT = """
-            SELECT id, external_id, topic_id, text, answer, notes, difficulty, tags, created_at, updated_at
+            SELECT id, external_id, topic_id, text, answer, notes, difficulty, tags, library_position,
+                   created_at, updated_at
             FROM question
             """;
 
@@ -30,7 +31,11 @@ public final class QuestionRepository {
     }
 
     public List<Question> findByTopic(long topicId) {
-        String sql = SELECT + " WHERE topic_id = ? ORDER BY id";
+        String sql = SELECT + """
+                 WHERE topic_id = ?
+                 ORDER BY CASE WHEN library_position IS NULL THEN 1 ELSE 0 END,
+                          library_position, id
+                 """;
         try (PreparedStatement statement = database.connection().prepareStatement(sql)) {
             statement.setLong(1, topicId);
             try (ResultSet resultSet = statement.executeQuery()) {
@@ -133,9 +138,24 @@ public final class QuestionRepository {
         }
     }
 
+    public void setLibraryPosition(long id, int position) {
+        try (PreparedStatement statement = database.connection()
+                .prepareStatement("UPDATE question SET library_position = ? WHERE id = ?")) {
+            statement.setInt(1, position);
+            statement.setLong(2, id);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAccessException("Не удалось сохранить порядок вопроса в библиотеке", e);
+        }
+    }
+
     public List<Question> findAll() {
         try (Statement statement = database.connection().createStatement();
-             ResultSet resultSet = statement.executeQuery(SELECT + " ORDER BY topic_id, id")) {
+             ResultSet resultSet = statement.executeQuery(SELECT + """
+                     ORDER BY topic_id,
+                              CASE WHEN library_position IS NULL THEN 1 ELSE 0 END,
+                              library_position, id
+                     """)) {
             List<Question> questions = new ArrayList<>();
             while (resultSet.next()) {
                 questions.add(map(resultSet));
@@ -176,6 +196,9 @@ public final class QuestionRepository {
     }
 
     private Question map(ResultSet resultSet) throws SQLException {
+        Integer libraryPosition = resultSet.getObject("library_position") == null
+                ? null
+                : resultSet.getInt("library_position");
         return new Question(
                 resultSet.getLong("id"),
                 resultSet.getString("external_id"),
@@ -185,6 +208,7 @@ public final class QuestionRepository {
                 resultSet.getString("notes"),
                 Difficulty.fromDb(resultSet.getString("difficulty")),
                 parseTags(resultSet.getString("tags")),
+                libraryPosition,
                 Instant.parse(resultSet.getString("created_at")),
                 Instant.parse(resultSet.getString("updated_at")));
     }
