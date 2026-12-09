@@ -15,9 +15,23 @@
 
 ## Запуск
 
+Для разработки запустите приложение через JavaFX Maven plugin:
+
 ```bash
 mvn javafx:run
 ```
+
+В этом режиме macOS показывает в Dock Java: приложение работает внутри процесса Java.
+Чтобы в Dock отображались имя **Sobeseda** и собственная иконка, соберите macOS-приложение
+и запускайте его bundle:
+
+```bash
+bash scripts/package-macos.sh
+open target/dist/Sobeseda.app
+```
+
+Готовый `.app` находится в `target/dist/Sobeseda.app`. Сборка требует macOS и установленный
+JDK с `jpackage`; пакет предназначен для архитектуры текущего Mac.
 
 Сборка и проверка:
 
@@ -26,8 +40,9 @@ mvn clean test
 mvn package
 ```
 
-Запуск собранного jar с зависимостями не предусмотрен: приложение стартует через
-`javafx-maven-plugin` (`com.sobeseda.App`). В IDE достаточно запустить `com.sobeseda.App`.
+Maven-команды `package` и `javafx:run` сохраняются для обычной разработки. Сборку `.app`
+выполняет отдельный скрипт, который упаковывает `com.sobeseda.App` вместе с runtime-зависимостями.
+В IDE также можно запускать `com.sobeseda.App`.
 
 ## Где хранятся данные
 
